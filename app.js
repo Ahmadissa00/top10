@@ -70,8 +70,8 @@ function summaryBank(){
  const rounds=$('#rounds'), pool=available()
  $('#reset').hidden=pool.length>0
  rounds.disabled=$('.primary').disabled=!pool.length
- rounds.replaceChildren(...pool.map((_,i)=>new Option(i+1,i+1)))
- rounds.value=pool.length
+ rounds.replaceChildren(...pool.slice(0,20).map((_,i)=>new Option(i+1,i+1)))
+ rounds.value=Math.min(20,pool.length)
  $('#bank').textContent=(questions===bank?'بنك اللعبة':'ملفك')+' · المتاح '+pool.length+' من '+questions.length;$('#msg').textContent=pool.length?'':'خلصت الأسئلة. استورد أسئلة جديدة أو ابدأ جلسة جديدة.'}
 async function parse(buffer){
  const w=new ExcelJS.Workbook();await w.xlsx.load(buffer)
@@ -106,7 +106,7 @@ function chooseCategory(first){
   counts.set(category,(counts.get(category)||0)+1)
  }
  const dialog=document.createElement('dialog')
- dialog.innerHTML=`<h2>تصنيف الجولة ${round+1}</h2>
+ dialog.innerHTML=`<h2>شو تصنيف السؤال ${round+1}؟</h2>
  <p>اضغط على التصنيف لعرض سؤال عشوائي. الرقم هو عدد الأسئلة المتبقية.</p>
  <div class="grid"></div><button class="cancel">إلغاء</button>`
  function option(label,count,category){
@@ -184,7 +184,7 @@ function update(){
  send()
  root.innerHTML=board({...last,g},true)+
  (g?`<div class="row">${full?'':'<button class="danger" onclick="act(\'pass\')">غلط · التالي</button><button onclick="startTime=Date.now()">↻ <span id="time">0</span> ث</button>'}
- <button class="primary" onclick="if(${s.i+1<s.total})chooseCategory(false);else if(${full}||confirm('إنهاء الجولة؟'))act('next')">${s.i===s.total-1?'النتيجة':'الجولة التالية'}</button></div>`:'')+
+ <button class="primary" onclick="if(${s.i+1<s.total})chooseCategory(false);else if(${full}||confirm('إنهاء الجولة؟'))act('next')">${s.i===s.total-1?'النتيجة':'السؤال التالي · اختيار التصنيف'}</button></div>`:'')+
  `<div class="row"><button onclick="undo()" ${historyList.length?'':'disabled'}>تراجع</button>${g?'<button onclick="if(confirm(\'عرض النتائج النهائية؟\'))act(\'end\')">إنهاء اللعبة</button>':'<button onclick="setup()">لعبة جديدة</button>'}</div>`
 }
 setInterval(()=>{if($('#time'))$('#time').textContent=Math.floor((Date.now()-startTime)/1000)},250)
