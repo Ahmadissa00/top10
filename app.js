@@ -62,7 +62,7 @@ function setup(clear=true){
  ${['الصقور','الأسود','النسور','النمور'].map((t,i)=>`<div class="row entry"><input maxlength="18" value="${t}"><input type="color" value="${['#62d9ae','#ff868f','#83baff','#ffd492'][i]}"></div>`).join('')}
  <article><b id="bank"></b><p>سحب عشوائي بدون تكرار</p><label class="btn" style="display:block">استيراد Excel<input hidden type="file" accept=".xlsx" onchange="readFile(this)"></label><p id="msg"></p><a href="template.xlsx" download>تحميل قالب Excel</a> · <button onclick="questions=bank;summaryBank()">البنك الأساسي</button></article><button hidden id="reset" onclick="resetSeen()">بدء جلسة جديدة</button>
  <label class="row">عدد الجولات<select id="rounds"></select></label><p>كل جولة سؤال واحد · النقاط بتتجمع لآخر اللعبة</p>
- <button class="primary" style="width:100%" onclick="begin()">ابدأ المسابقة ←</button><p>الفريق الأول ببدأ، وبتقدر تغيّر الدور بأي وقت</p></section>`
+ <button class="primary" style="width:100%" onclick="chooseCategory(true)">اختار تصنيف الجولة الأولى ←</button><p>الفريق الأول ببدأ، وبتقدر تغيّر الدور بأي وقت</p></section>`
  count(2);summaryBank()
 }
 function count(n){document.querySelectorAll('.entry').forEach((e,i)=>e.style.display=i<n?'flex':'none')}
@@ -95,7 +95,45 @@ async function readFile(input){
  catch(e){$('#msg').textContent='ما تم الاستيراد. '+e.message}
  input.value=''
 }
-function begin(){
+function chooseCategory(first){
+ const round=first?0:s.i+1
+ // Undoing a round transition keeps the already revealed question in its slot.
+ if(!first && seen.has(identity(questions[order[round]].q)))return act('next')
+ const pool=available()
+ const counts=new Map()
+ for(const i of pool){
+  const category=questions[i].category
+  counts.set(category,(counts.get(category)||0)+1)
+ }
+ const dialog=document.createElement('dialog')
+ dialog.innerHTML=`<h2>تصنيف الجولة ${round+1}</h2>
+ <p>اضغط على التصنيف لعرض سؤال عشوائي. الرقم هو عدد الأسئلة المتبقية.</p>
+ <div class="grid"></div><button class="cancel">إلغاء</button>`
+ function option(label,count,category){
+  const button=document.createElement('button')
+  button.textContent=label+' · '+count
+  if(category===undefined)button.className='primary'
+  button.onclick=()=>{
+   dialog.close()
+   if(first)begin(category)
+   else if(selectQuestion(round,category))act('next')
+  }
+  dialog.querySelector('.grid').append(button)
+ }
+ option('كل التصنيفات',pool.length)
+ for(const [category,count] of counts)option(category||'بدون تصنيف',count,category)
+ dialog.querySelector('.cancel').onclick=()=>dialog.close()
+ dialog.onclose=()=>dialog.remove()
+ document.body.append(dialog)
+ dialog.showModal()
+}
+function selectQuestion(round,category){
+ const index=order.findIndex((id,k)=>k>=round && (category===undefined||questions[id].category===category))
+ if(index<0)return false
+ ;[order[round],order[index]]=[order[index],order[round]]
+ return true
+}
+function begin(category){
  let teams=[...document.querySelectorAll('.entry')].slice(0,+$('select').value).map(e=>({name:e.children[0].value.trim(),color:e.children[1].value,score:0}))
  if(teams.some(t=>!t.name)||new Set(teams.map(t=>t.name)).size!==teams.length)return alert('اختار اسم مختلف لكل فريق')
  order=available()
@@ -104,6 +142,7 @@ function begin(){
   const j=Math.floor(Math.random()*(i+1))
   ;[order[i],order[j]]=[order[j],order[i]]
  }
+ if(!selectQuestion(0,category))return
  s={teams,total:Number($("#rounds").value),i:0,turn:0,hits:{}};historyList=[];update()
 }
 function act(type,n){
@@ -145,7 +184,7 @@ function update(){
  send()
  root.innerHTML=board({...last,g},true)+
  (g?`<div class="row">${full?'':'<button class="danger" onclick="act(\'pass\')">غلط · التالي</button><button onclick="startTime=Date.now()">↻ <span id="time">0</span> ث</button>'}
- <button class="primary" onclick="if(${full}||confirm('إنهاء الجولة؟'))act('next')">${s.i===s.total-1?'النتيجة':'الجولة التالية'}</button></div>`:'')+
+ <button class="primary" onclick="if(${s.i+1<s.total})chooseCategory(false);else if(${full}||confirm('إنهاء الجولة؟'))act('next')">${s.i===s.total-1?'النتيجة':'الجولة التالية'}</button></div>`:'')+
  `<div class="row"><button onclick="undo()" ${historyList.length?'':'disabled'}>تراجع</button>${g?'<button onclick="if(confirm(\'عرض النتائج النهائية؟\'))act(\'end\')">إنهاء اللعبة</button>':'<button onclick="setup()">لعبة جديدة</button>'}</div>`
 }
 setInterval(()=>{if($('#time'))$('#time').textContent=Math.floor((Date.now()-startTime)/1000)},250)
